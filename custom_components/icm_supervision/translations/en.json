@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ICM Supervision",
+        "description": "Register this Home Assistant with the supervision platform. The address and key are on the platform's \"Add a site\" page.",
+        "data": {
+          "url": "Platform address",
+          "key": "Installation key",
+          "name": "Site name",
+          "cf_client_id": "Cloudflare Access service token ID (optional)",
+          "cf_client_secret": "Cloudflare Access service token secret (optional)"
+        },
+        "data_description": {
+          "name": "Name shown on the platform. For a site that already sends backups, reuse its NAS folder name."
+        }
+      },
+      "finish": {
+        "title": "Site registered",
+        "description": "**{site}** is registered and supervised.\n\nLast step, if not done yet: in Settings → System → Backups, send automatic backups to the NAS (Synology DSM integration), folder **{folder}**."
+      },
+      "reauth_confirm": {
+        "title": "Register this Home Assistant again",
+        "description": "The platform no longer recognises this Home Assistant (token revoked or new install). Enter the current installation key.\n\n{error}",
+        "data": {"key": "Installation key"}
+      }
+    },
+    "error": {
+      "invalid_key": "Key rejected by the platform: {error}",
+      "cannot_connect": "Platform unreachable: {error}"
+    },
+    "abort": {
+      "already_configured": "This Home Assistant is already registered.",
+      "reauth_successful": "Home Assistant registered again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ICM Supervision",
+        "data": {
+          "remote_actions": "Allow remote actions",
+          "sensitive_actions": "Allow sensitive actions (restarts, updates, stopping add-ons)",
+          "watched_entities": "Entities to follow on the platform"
+        },
+        "data_description": {
+          "remote_actions": "Backup now, configuration check, reloading integrations, starting add-ons.",
+          "watched_entities": "Their state is shown on the site page (alarm, freezer temperature, UPS…)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {"connected": {"name": "Platform connection"}},
+    "sensor": {"last_contact": {"name": "Last contact"}}
+  }
+}

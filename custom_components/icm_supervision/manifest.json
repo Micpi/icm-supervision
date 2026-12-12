@@ -1,0 +1,13 @@
+{
+  "domain": "icm_supervision",
+  "name": "ICM Supervision",
+  "after_dependencies": ["backup", "hassio", "system_log", "systemmonitor"],
+  "codeowners": ["@Micpi"],
+  "config_flow": true,
+  "documentation": "https://github.com/micpi/icm-supervision",
+  "integration_type": "service",
+  "iot_class": "cloud_push",
+  "issue_tracker": "https://github.com/micpi/icm-supervision/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

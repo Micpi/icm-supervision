@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ICM Supervision",
+        "description": "Inscrivez ce Home Assistant sur la plateforme de supervision. L'adresse et la clé sont sur la page « Ajouter un site » de la plateforme.",
+        "data": {
+          "url": "Adresse de la plateforme",
+          "key": "Clé d'installation",
+          "name": "Nom du site",
+          "cf_client_id": "Cloudflare Access : identifiant du jeton de service (facultatif)",
+          "cf_client_secret": "Cloudflare Access : secret du jeton de service (facultatif)"
+        },
+        "data_description": {
+          "name": "Nom affiché sur la plateforme. Pour un site qui envoie déjà ses sauvegardes, reprenez le nom de son dossier sur le NAS."
+        }
+      },
+      "finish": {
+        "title": "Site inscrit",
+        "description": "**{site}** est inscrit et supervisé.\n\nDernière étape, si ce n'est pas déjà fait : dans Paramètres → Système → Sauvegardes, envoyez les sauvegardes automatiques vers le NAS (intégration Synology DSM), dossier **{folder}**."
+      },
+      "reauth_confirm": {
+        "title": "Réinscrire ce Home Assistant",
+        "description": "La plateforme ne reconnaît plus ce Home Assistant (jeton révoqué ou nouvelle installation). Saisissez la clé d'installation actuelle.\n\n{error}",
+        "data": {"key": "Clé d'installation"}
+      }
+    },
+    "error": {
+      "invalid_key": "Clé refusée par la plateforme : {error}",
+      "cannot_connect": "Plateforme injoignable : {error}"
+    },
+    "abort": {
+      "already_configured": "Ce Home Assistant est déjà inscrit.",
+      "reauth_successful": "Home Assistant réinscrit."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ICM Supervision",
+        "data": {
+          "remote_actions": "Autoriser les actions à distance",
+          "sensitive_actions": "Autoriser les actions sensibles (redémarrages, mises à jour, arrêt de modules)",
+          "watched_entities": "Entités à suivre sur la plateforme"
+        },
+        "data_description": {
+          "remote_actions": "Sauvegarde immédiate, vérification de la configuration, rechargement d'intégrations, démarrage de modules.",
+          "watched_entities": "Leur état s'affiche sur la page du site (alarme, température d'un congélateur, onduleur…)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {"connected": {"name": "Connexion à la plateforme"}},
+    "sensor": {"last_contact": {"name": "Dernier contact"}}
+  }
+}
