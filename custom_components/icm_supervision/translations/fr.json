@@ -49,7 +49,7 @@
           "send_backup_key": "Transmettre la clé de chiffrement des sauvegardes au coffre de la plateforme"
         },
         "data_description": {
-          "remote_actions": "Sauvegarde immédiate, vérification de la configuration, rechargement d'intégrations, démarrage de modules.",
+          "remote_actions": "Désactivé par défaut. Sauvegarde immédiate, vérification et rechargement de la configuration YAML, rechargement d'intégrations, démarrage de modules. Chaque action demandée est tracée sur la plateforme.",
           "watched_entities": "Leur état s'affiche sur la page du site (alarme, température d'un congélateur, onduleur…).",
           "backup_agent": "Les sauvegardes sont envoyées à la plateforme ICM, qui les range sur le NAS. Restauration possible depuis Home Assistant.",
           "backup_auto_config": "Une seule fois : ajoute NAS ICM aux sauvegardes automatiques, retire Synology DSM, et active des sauvegardes quotidiennes chiffrées si elles n'étaient pas réglées.",

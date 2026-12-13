@@ -49,7 +49,7 @@
           "send_backup_key": "Send the backup encryption key to the platform vault"
         },
         "data_description": {
-          "remote_actions": "Backup now, configuration check, reloading integrations, starting add-ons.",
+          "remote_actions": "Off by default. Backup now, YAML configuration check and reload, reloading integrations, starting add-ons. Every requested action is logged on the platform.",
           "watched_entities": "Their state is shown on the site page (alarm, freezer temperature, UPS…).",
           "backup_agent": "Backups are sent to the ICM platform, which stores them on the NAS. They can be restored from Home Assistant.",
           "backup_auto_config": "Once: adds NAS ICM to automatic backups, removes Synology DSM, and enables daily encrypted backups if they were not set up.",

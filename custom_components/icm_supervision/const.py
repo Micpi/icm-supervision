@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "icm_supervision"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 CONF_URL = "url"
 CONF_KEY = "key"

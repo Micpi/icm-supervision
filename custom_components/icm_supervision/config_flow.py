@@ -21,7 +21,7 @@ from .const import (
     OPT_AUTO_CONFIG, OPT_BACKUP_AGENT, OPT_REMOTE, OPT_SEND_KEY, OPT_SENSITIVE, OPT_WATCHED, VERSION,
 )
 
-DEFAULT_OPTIONS = {OPT_REMOTE: True, OPT_SENSITIVE: True, OPT_WATCHED: [], OPT_BACKUP_AGENT: True,
+DEFAULT_OPTIONS = {OPT_REMOTE: False, OPT_SENSITIVE: True, OPT_WATCHED: [], OPT_BACKUP_AGENT: True,
                    OPT_AUTO_CONFIG: True, OPT_SEND_KEY: True}
 
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -125,7 +125,7 @@ class IcmSupervisionOptions(OptionsFlow):
             return self.async_create_entry(data=user_input)
         opts = self.config_entry.options
         schema = vol.Schema({
-            vol.Required(OPT_REMOTE, default=opts.get(OPT_REMOTE, True)): BooleanSelector(),
+            vol.Required(OPT_REMOTE, default=opts.get(OPT_REMOTE, False)): BooleanSelector(),
             vol.Required(OPT_SENSITIVE, default=opts.get(OPT_SENSITIVE, True)): BooleanSelector(),
             vol.Optional(OPT_WATCHED, default=opts.get(OPT_WATCHED, [])): EntitySelector(
                 EntitySelectorConfig(multiple=True)),

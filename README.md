@@ -53,11 +53,19 @@ est faite d'abord si la mise à jour ne sait pas la faire elle-même (HACS, int�
 
 ## Actions à distance
 
-Sauvegarde immédiate, vérification de la configuration, rechargement d'une intégration, démarrage d'un
-module ; et, si les **actions sensibles** sont autorisées : redémarrage ou arrêt d'un module, installation
-d'une mise à jour, redémarrage de Home Assistant (après vérification de la configuration) ou de la machine.
+**Désactivées par défaut** (depuis la version 1.2.0) : cochez « Autoriser les actions à distance » dans
+**Options** de l'intégration pour les permettre sur ce site. Une installation antérieure garde son réglage.
 
-Les deux niveaux se désactivent dans **Options** de l'intégration.
+Sauvegarde immédiate, vérification et rechargement de la configuration YAML (vérifiée avant), rechargement
+d'une intégration, démarrage d'un module ; et, si les **actions sensibles** sont autorisées : redémarrage
+ou arrêt d'un module, installation d'une mise à jour, redémarrage de Home Assistant (après vérification de
+la configuration) ou de la machine. Chaque action est tracée sur la plateforme (qui, quand, résultat).
+
+## Accès distant et certificat
+
+L'intégration lit toutes les 6 heures la date d'expiration du certificat de l'adresse externe
+(`https://…`) et l'état de l'accès distant Home Assistant Cloud, s'il est utilisé. La plateforme alerte
+avant l'expiration et si l'accès distant est coupé.
 
 ## Sécurité
 

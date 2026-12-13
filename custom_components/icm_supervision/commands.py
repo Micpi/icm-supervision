@@ -49,7 +49,7 @@ async def _backup(hass: HomeAssistant) -> str:
 async def execute(hass: HomeAssistant, options: dict, action: str, params: dict[str, Any],
                   ack: Ack, refresh: Callable[[], Awaitable[None]]) -> tuple[bool, str] | None:
     """Exécute une action. Renvoie (ok, message), ou None si le résultat a déjà été envoyé."""
-    if not options.get(OPT_REMOTE, True):
+    if not options.get(OPT_REMOTE, False):
         return False, "Actions à distance désactivées dans ce Home Assistant"
     if action in SENSITIVE_ACTIONS and not options.get(OPT_SENSITIVE, True):
         return False, "Actions sensibles désactivées dans ce Home Assistant"
@@ -65,6 +65,17 @@ async def execute(hass: HomeAssistant, options: dict, action: str, params: dict[
         if action == "config.check":
             errors = await _check_config(hass)
             return (False, f"Configuration invalide : {errors}") if errors else (True, "Configuration valide")
+
+        if action == "config.reload":
+            errors = await _check_config(hass)
+            if errors:
+                return False, f"Rechargement annulé, configuration invalide : {errors}"
+            if hass.services.has_service("homeassistant", "reload_all"):
+                await hass.services.async_call("homeassistant", "reload_all", blocking=True)
+            else:
+                await hass.services.async_call("homeassistant", "reload_core_config", blocking=True)
+            await refresh()
+            return True, "Configuration YAML rechargée"
 
         if action == "integration.reload":
             entry_id = str(params.get("entry_id", ""))

@@ -186,6 +186,68 @@ async def collect_supervisor(session: aiohttp.ClientSession) -> dict[str, Any]:
     }
 
 
+# --- Accès distant et certificat -----------------------------------------
+
+CERT_CHECK_SECONDS = 6 * 3600
+_cert_cache: dict[str, tuple[float, dict]] = {}
+
+
+def read_certificate(host: str, port: int = 443) -> dict[str, Any]:
+    """Date d'expiration du certificat présenté par host:port (même expiré ou non reconnu)."""
+    import socket
+    import ssl
+
+    from cryptography import x509
+
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE  # on lit la date même si le certificat est expiré
+    with socket.create_connection((host, port), timeout=10) as sock:
+        with ctx.wrap_socket(sock, server_hostname=host) as tls:
+            der = tls.getpeercert(binary_form=True)
+    cert = x509.load_der_x509_certificate(der)
+    expires = getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after
+    return {"cert_expires": expires.isoformat() if expires.tzinfo else expires.isoformat() + "+00:00"}
+
+
+async def collect_remote(hass) -> dict[str, Any]:
+    """Adresse externe, certificat (lu toutes les 6 h) et état de Home Assistant Cloud."""
+    import time
+    from urllib.parse import urlparse
+
+    out: dict[str, Any] = {"external_url": hass.config.external_url, "cert_host": None,
+                           "cert_expires": None, "cert_error": None, "cloud": None}
+    url = urlparse(hass.config.external_url or "")
+    if url.scheme == "https" and url.hostname:
+        host, port = url.hostname, url.port or 443
+        out["cert_host"] = host
+        key = f"{host}:{port}"
+        cached = _cert_cache.get(key)
+        if cached and time.monotonic() - cached[0] < CERT_CHECK_SECONDS:
+            out.update(cached[1])
+        else:
+            try:
+                result = await hass.async_add_executor_job(read_certificate, host, port)
+            except Exception as exc:  # noqa: BLE001 - réseau, DNS, pare-feu…
+                result = {"cert_error": str(exc)[:200] or exc.__class__.__name__}
+            _cert_cache[key] = (time.monotonic(), result)
+            out.update(result)
+    if "cloud" in hass.config.components:
+        try:
+            from homeassistant.components import cloud as ha_cloud
+            data = hass.data.get("cloud")
+            prefs = getattr(getattr(data, "client", None), "prefs", None)
+            remote = getattr(data, "remote", None)
+            out["cloud"] = {
+                "logged_in": bool(ha_cloud.async_is_logged_in(hass)),
+                "remote_enabled": bool(getattr(prefs, "remote_enabled", False)),
+                "remote_connected": getattr(remote, "is_connected", None),
+            }
+        except Exception:  # noqa: BLE001 - API interne, variable selon les versions
+            _LOGGER.debug("État de Home Assistant Cloud indisponible", exc_info=True)
+    return out
+
+
 # --- Collecte complète ----------------------------------------------------
 
 async def collect_full(hass, options: dict, started_at: str | None) -> dict[str, Any]:
@@ -204,7 +266,7 @@ async def collect_full(hass, options: dict, started_at: str | None) -> dict[str,
 
     payload: dict[str, Any] = {
         "kind": "full",
-        "agent": {"version": VERSION, "remote_actions": options.get(OPT_REMOTE, True),
+        "agent": {"version": VERSION, "remote_actions": options.get(OPT_REMOTE, False),
                   "sensitive_actions": options.get(OPT_SENSITIVE, True)},
     }
 
@@ -274,6 +336,13 @@ async def collect_full(hass, options: dict, started_at: str | None) -> dict[str,
     except Exception:  # noqa: BLE001 - API interne, absente selon les versions
         _LOGGER.debug("Emplacements de sauvegarde indisponibles", exc_info=True)
     payload["backups"] = backups
+
+    # Accès distant et certificat.
+    try:
+        payload["remote"] = await collect_remote(hass)
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Accès distant non analysé", exc_info=True)
+        payload["remote"] = None
 
     # Erreurs récentes du journal.
     try:
