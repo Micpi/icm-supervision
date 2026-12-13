@@ -23,6 +23,12 @@ Home Assistant OS est recommandé (versions, modules et redémarrage de la machi
 - Automatisations désactivées, dernières erreurs du journal.
 - État des sauvegardes côté Home Assistant (dernière réussie, prochaine, emplacements).
 - Les entités choisies dans les options (alarme, congélateur, onduleur…).
+- La liste des intégrations, automatisations et modules, pour suivre ce qui change d'un jour à l'autre.
+- Le matériel (machine, clés Zigbee/Z-Wave, passerelles) avec fabricant, modèle et numéro de série.
+- La position du Home Assistant, arrondie à 100 m environ, pour la carte des sites.
+
+Les informations du Supervisor sont lues par le client fourni par Home Assistant, et non avec le
+jeton `SUPERVISOR_TOKEN` (méthode refusée à partir de Home Assistant 2027.6).
 
 Un contact léger part toutes les 30 secondes, un rapport complet toutes les 5 minutes. C'est
 Home Assistant qui contacte la plateforme : aucun port n'est à ouvrir sur le site.

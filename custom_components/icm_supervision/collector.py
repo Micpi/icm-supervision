@@ -9,14 +9,12 @@ de sauvegarde, API interne modifiée), le bloc vaut None et le reste du rapport 
 from __future__ import annotations
 
 import logging
-import os
 from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import Any
 
-import aiohttp
 
-from .const import MAX_BATTERIES, MAX_LOGS, MAX_UNAVAILABLE, VERSION
+from .const import MAX_BATTERIES, MAX_DEVICES, MAX_LOGS, MAX_UNAVAILABLE, VERSION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,6 +26,10 @@ BACKUP_SENSOR_KEYS = {
     "last_successful_automatic_backup": "last_successful",
     "next_scheduled_automatic_backup": "next_scheduled",
 }
+# Intégrations de matériel local : leurs appareils passent en tête de l'inventaire.
+HARDWARE_DOMAINS = {"hassio", "zha", "zwave_js", "deconz", "matter", "thread", "otbr", "mqtt", "hue",
+                    "homeassistant_sky_connect", "homeassistant_yellow", "homeassistant_green",
+                    "homeassistant_hardware", "esphome", "shelly", "knx", "modbus", "usb"}
 SYSTEMMONITOR_KEYS = {"processor_use": "cpu_percent", "memory_use_percent": "memory_percent",
                       "processor_temperature": "temperature"}
 
@@ -123,6 +125,39 @@ def summarize_entries(entries: Iterable[Any]) -> dict[str, Any]:
     return {"total": total, "errors": errors}
 
 
+def summarize_config(entries: Iterable[Any], states: Iterable[Any]) -> dict[str, Any]:
+    """Liste de la configuration, pour suivre ce qui est ajouté, retiré ou modifié."""
+    integrations = sorted(
+        ({"domain": e.domain, "title": str(e.title or e.domain)[:120]}
+         for e in entries if not getattr(e, "disabled_by", None)),
+        key=lambda i: (i["domain"], i["title"]))
+    automations = sorted(
+        ({"id": s.entity_id, "name": str(s.attributes.get("friendly_name") or s.entity_id)[:120]}
+         for s in states if s.entity_id.startswith("automation.")),
+        key=lambda a: a["id"])
+    return {"integrations": integrations[:500], "automations": automations[:1000]}
+
+
+def summarize_devices(devices: Iterable[Any], domain_of: Callable[[Any], str | None]) -> list[dict[str, Any]]:
+    """Matériel : appareils physiques (pas les services), passerelles et clés d'abord."""
+    out = []
+    for d in devices:
+        if getattr(d, "disabled_by", None) or str(getattr(d, "entry_type", None) or "").endswith("service"):
+            continue
+        if getattr(d, "via_device_id", None):
+            continue  # appareil derrière une passerelle : la passerelle suffit
+        if not (d.manufacturer or d.model):
+            continue
+        domain = domain_of(d)
+        out.append({
+            "name": str(d.name_by_user or d.name or d.model or "")[:120], "domain": domain,
+            "manufacturer": d.manufacturer, "model": d.model,
+            "serial": getattr(d, "serial_number", None), "sw": d.sw_version, "hw": d.hw_version,
+        })
+    out.sort(key=lambda x: (x["domain"] not in HARDWARE_DOMAINS, x["domain"] or "", x["name"]))
+    return out[:MAX_DEVICES]
+
+
 def summarize_logs(records: Iterable[dict]) -> list[dict]:
     """Erreurs récentes de system_log (format de LogEntry.to_dict())."""
     out = []
@@ -143,30 +178,69 @@ def summarize_logs(records: Iterable[dict]) -> list[dict]:
 
 # --- Superviseur (Home Assistant OS / Supervised) -------------------------
 
-async def _supervisor(session: aiohttp.ClientSession, path: str) -> dict | None:
-    host, token = os.environ.get("SUPERVISOR"), os.environ.get("SUPERVISOR_TOKEN")
-    if not host or not token:
+def _plain(obj: Any) -> Any:
+    """Modèle aiohasupervisor (ou dict) -> données simples, énumérations en texte."""
+    if obj is None:
         return None
+    if hasattr(obj, "to_dict"):
+        obj = obj.to_dict()
+    if isinstance(obj, dict):
+        return {k: _plain(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple, set, frozenset)):
+        return [_plain(v) for v in obj]
+    return getattr(obj, "value", obj)
+
+
+async def _supervisor_data(hass) -> dict[str, Any]:
+    """Interroge le Superviseur par le client de Home Assistant (jamais par SUPERVISOR_TOKEN).
+
+    Home Assistant 2024.11 et plus : client « aiohasupervisor » de l'intégration hassio.
+    Plus ancien : données déjà lues par l'intégration hassio.
+    """
     try:
-        async with session.get(f"http://{host}/{path}", headers={"Authorization": f"Bearer {token}"},
-                               timeout=aiohttp.ClientTimeout(total=15)) as resp:
-            if resp.status != 200:
-                return None
-            data = await resp.json()
-            return data.get("data") if isinstance(data, dict) else None
-    except (aiohttp.ClientError, TimeoutError, ValueError):
-        return None
+        from homeassistant.components import hassio
+    except ImportError:
+        return {}
+    out: dict[str, Any] = {}
+    client = None
+    try:
+        client = hassio.get_supervisor_client(hass)
+    except Exception:  # noqa: BLE001 - pas de Superviseur, ou Home Assistant trop ancien
+        _LOGGER.debug("Client Superviseur indisponible", exc_info=True)
+    if client is not None:
+        calls = {"supervisor": client.supervisor.info, "resolution": client.resolution.info,
+                 "os": client.os.info, "host": client.host.info, "core_stats": client.homeassistant.stats,
+                 "addons": client.addons.list}
+        for key, call in calls.items():
+            try:
+                out[key] = _plain(await call())
+            except Exception:  # noqa: BLE001 - chaque bloc est facultatif
+                _LOGGER.debug("Superviseur : %s indisponible", key, exc_info=True)
+        return out
+    getters = {"supervisor": "get_supervisor_info", "os": "get_os_info", "host": "get_host_info",
+               "core_stats": "get_core_stats", "addons": "get_addons_info"}
+    for key, name in getters.items():
+        try:
+            out[key] = _plain(getattr(hassio, name)(hass))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Superviseur : %s indisponible", key, exc_info=True)
+    if isinstance(out.get("addons"), dict):  # ancien format : {slug: infos}
+        out["addons"] = [{"slug": slug, **(info or {})} for slug, info in out["addons"].items()]
+    return out
 
 
-async def collect_supervisor(session: aiohttp.ClientSession) -> dict[str, Any]:
-    sup = await _supervisor(session, "supervisor/info")
-    if sup is None:
+def summarize_supervisor(data: dict[str, Any]) -> dict[str, Any]:
+    """Mise en forme des réponses du Superviseur (fonction pure)."""
+    sup = data.get("supervisor")
+    if not sup:
         return {"supervisor": None, "os": None, "host": None, "core_stats": None, "addons": None}
-    resolution = await _supervisor(session, "resolution/info") or {}
-    os_info = await _supervisor(session, "os/info")
-    host = await _supervisor(session, "host/info") or {}
-    stats = await _supervisor(session, "core/stats") or {}
-    addons = (await _supervisor(session, "addons") or {}).get("addons") or []
+    resolution = data.get("resolution") or {}
+    os_info = data.get("os")
+    host = data.get("host") or {}
+    stats = data.get("core_stats") or {}
+    addons = data.get("addons") or []
+    if isinstance(addons, dict):
+        addons = addons.get("addons") or []
     return {
         "supervisor": {"version": sup.get("version"), "version_latest": sup.get("version_latest"),
                        "channel": sup.get("channel"), "healthy": sup.get("healthy"),
@@ -254,7 +328,6 @@ async def collect_full(hass, options: dict, started_at: str | None) -> dict[str,
     from homeassistant.const import __version__ as ha_version
     from homeassistant.helpers import entity_registry as er
     from homeassistant.helpers import instance_id
-    from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
     from .const import OPT_REMOTE, OPT_SENSITIVE, OPT_WATCHED
 
@@ -283,12 +356,34 @@ async def collect_full(hass, options: dict, started_at: str | None) -> dict[str,
         "language": hass.config.language, "country": hass.config.country,
         "installation_type": installation_type, "started_at": started_at,
         "external_url": hass.config.external_url, "internal_url": hass.config.internal_url,
+        # Position arrondie (environ 100 m) pour la carte des sites.
+        "latitude": round(hass.config.latitude, 3) if hass.config.latitude is not None else None,
+        "longitude": round(hass.config.longitude, 3) if hass.config.longitude is not None else None,
         "safe_mode": bool(getattr(hass.config, "safe_mode", False)),
         "recovery_mode": bool(getattr(hass.config, "recovery_mode", False)),
     }
 
     payload.update(summarize_states(hass.states.async_all(), platform_of, options.get(OPT_WATCHED) or []))
     payload["integrations"] = summarize_entries(hass.config_entries.async_entries())
+    try:
+        payload["config"] = summarize_config(hass.config_entries.async_entries(), hass.states.async_all())
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Liste de configuration indisponible", exc_info=True)
+        payload["config"] = None
+    try:
+        from homeassistant.helpers import device_registry as dr
+        entries = {e.entry_id: e.domain for e in hass.config_entries.async_entries()}
+
+        def domain_of(device) -> str | None:
+            primary = getattr(device, "primary_config_entry", None)
+            if primary in entries:
+                return entries[primary]
+            return next((entries[i] for i in device.config_entries if i in entries), None)
+
+        payload["devices"] = summarize_devices(dr.async_get(hass).devices.values(), domain_of)
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Inventaire du matériel indisponible", exc_info=True)
+        payload["devices"] = None
 
     # Réparations actives (non ignorées).
     try:
@@ -303,7 +398,7 @@ async def collect_full(hass, options: dict, started_at: str | None) -> dict[str,
         payload["repairs"] = []
 
     # Superviseur, OS, machine, modules.
-    sup = await collect_supervisor(async_get_clientsession(hass))
+    sup = summarize_supervisor(await _supervisor_data(hass))
     core_stats = sup.pop("core_stats") or {}
     payload.update(sup)
 
