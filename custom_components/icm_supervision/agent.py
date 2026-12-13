@@ -13,11 +13,12 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import collector
+from . import backup_setup, collector
 from .api import AuthError, PlatformClient, PlatformError
 from .commands import execute
 from .const import (
-    CONF_CF_ID, CONF_CF_SECRET, CONF_TOKEN, CONF_URL, DEFAULT_FULL_MINUTES, DEFAULT_PING_SECONDS, DOMAIN,
+    CONF_BACKUP_CONFIGURED, CONF_CF_ID, CONF_CF_SECRET, CONF_TOKEN, CONF_URL, DEFAULT_FULL_MINUTES,
+    DEFAULT_PING_SECONDS, DOMAIN,
     SIGNAL_STATE,
 )
 
@@ -41,6 +42,9 @@ class Agent:
         self._seen_commands: set[int] = set()
         self._stopped = False
         self._auth_failed = False
+        self._key_sync_at: datetime | None = None
+        self.options_at_start: dict[str, Any] = {}
+        self._backup_setup_running = False
 
     @property
     def options(self) -> dict:
@@ -105,9 +109,51 @@ class Agent:
             _LOGGER.info("Plateforme ICM Supervision de nouveau joignable")
         self.connected, self.last_error, self.last_contact = True, None, dt_util.utcnow()
         self._apply_config(response)
+        self._sync_key(response)
+        self._configure_backups(response)
         self._notify()
         for command in response.get("commands") or []:
             self._start_command(command)
+
+    @callback
+    def _configure_backups(self, response: dict) -> None:
+        """Bascule vers le NAS ICM, une fois, dès que la plateforme confirme qu'elle peut recevoir."""
+        if not response.get("backup_receive") or self._backup_setup_running:
+            return
+        if self.entry.data.get(CONF_BACKUP_CONFIGURED):
+            return
+        self._backup_setup_running = True
+
+        async def _run() -> None:
+            try:
+                await backup_setup.async_configure(self.hass, self.entry)
+            except Exception:  # noqa: BLE001 - le réglage sera retenté au rapport suivant
+                _LOGGER.exception("Réglage automatique des sauvegardes impossible")
+            finally:
+                self._backup_setup_running = False
+
+        self.entry.async_create_background_task(self.hass, _run(), f"{DOMAIN}_backup_setup")
+
+    @callback
+    def _sync_key(self, response: dict) -> None:
+        """Clé de chiffrement inconnue de la plateforme : envoi (au plus une tentative par rapport complet)."""
+        if "backup_key_fp" not in response:
+            return  # plateforme plus ancienne que la 3.1
+        password = backup_setup.backup_password(self.hass)
+        if not password or backup_setup.fingerprint(password) == response.get("backup_key_fp"):
+            return
+        now = dt_util.utcnow()
+        if self._key_sync_at and now - self._key_sync_at < timedelta(minutes=self.full_minutes):
+            return
+        self._key_sync_at = now
+
+        async def _run() -> None:
+            try:
+                await backup_setup.async_sync_key(self.hass, self.entry, self.client, response.get("backup_key_fp"))
+            except PlatformError as exc:
+                _LOGGER.warning("Clé de chiffrement non transmise : %s", exc)
+
+        self.entry.async_create_background_task(self.hass, _run(), f"{DOMAIN}_backup_key")
 
     def _fail(self, message: str) -> None:
         self.connected, self.last_error = False, message

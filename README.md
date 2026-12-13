@@ -27,6 +27,30 @@ Home Assistant OS est recommandé (versions, modules et redémarrage de la machi
 Un contact léger part toutes les 30 secondes, un rapport complet toutes les 5 minutes. C'est
 Home Assistant qui contacte la plateforme : aucun port n'est à ouvrir sur le site.
 
+## Sauvegardes vers le NAS ICM
+
+L'intégration ajoute à Home Assistant un emplacement de sauvegarde **NAS ICM** : les sauvegardes sont
+envoyées à la plateforme (par la même adresse, en morceaux de 32 Mo avec reprise et contrôle SHA-256),
+qui les range dans le dossier du site sur le NAS. Liste, restauration et suppression se font depuis
+**Paramètres → Système → Sauvegardes**, comme pour n'importe quel emplacement.
+
+À la première installation, une seule fois :
+
+- **NAS ICM** est ajouté aux sauvegardes automatiques et l'ancien envoi par l'intégration
+  **Synology DSM** en est retiré (les sauvegardes déjà présentes sur le NAS restent en place et visibles) ;
+- si les sauvegardes automatiques n'étaient pas réglées, elles le sont : chaque jour, chiffrées,
+  3 copies conservées.
+
+La **clé de chiffrement** des sauvegardes est transmise au coffre du site sur la plateforme, qui vérifie
+ainsi que chaque sauvegarde se déchiffre vraiment et garde les anciennes clés. Seule une empreinte de la
+clé circule dans les rapports ; la clé n'est envoyée que lorsqu'elle change.
+
+Ces trois comportements se désactivent dans **Options**. L'emplacement NAS ICM demande une plateforme
+3.1 ou plus récente.
+
+Lorsqu'une mise à jour est lancée depuis la plateforme avec « Sauvegarde avant », une sauvegarde complète
+est faite d'abord si la mise à jour ne sait pas la faire elle-même (HACS, intégrations…).
+
 ## Actions à distance
 
 Sauvegarde immédiate, vérification de la configuration, rechargement d'une intégration, démarrage d'un

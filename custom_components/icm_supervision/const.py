@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "icm_supervision"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 CONF_URL = "url"
 CONF_KEY = "key"
@@ -16,6 +16,11 @@ CONF_CF_SECRET = "cf_client_secret"
 OPT_REMOTE = "remote_actions"
 OPT_SENSITIVE = "sensitive_actions"
 OPT_WATCHED = "watched_entities"
+OPT_BACKUP_AGENT = "backup_agent"  # emplacement de sauvegarde « NAS ICM »
+OPT_AUTO_CONFIG = "backup_auto_config"  # bascule automatique des sauvegardes vers le NAS ICM
+OPT_SEND_KEY = "send_backup_key"  # clé de chiffrement transmise au coffre de la plateforme
+CONF_BACKUP_CONFIGURED = "backup_configured"  # bascule déjà faite (une seule fois)
+DATA_BACKUP_LISTENERS = f"{DOMAIN}_backup_agent_listeners"
 
 DEFAULT_URL = "https://monitoring-ha.icmsolution.fr"
 DEFAULT_PING_SECONDS = 30

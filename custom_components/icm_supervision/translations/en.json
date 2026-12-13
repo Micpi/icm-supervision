@@ -17,12 +17,14 @@
       },
       "finish": {
         "title": "Site registered",
-        "description": "**{site}** is registered and supervised.\n\nLast step, if not done yet: in Settings → System → Backups, send automatic backups to the NAS (Synology DSM integration), folder **{folder}**."
+        "description": "**{site}** is registered and supervised.\n\nAutomatic backups now go to the **NAS ICM** location (folder **{folder}** on the NAS): configured automatically, previous Synology DSM upload removed. Check it in Settings → System → Backups."
       },
       "reauth_confirm": {
         "title": "Register this Home Assistant again",
         "description": "The platform no longer recognises this Home Assistant (token revoked or new install). Enter the current installation key.\n\n{error}",
-        "data": {"key": "Installation key"}
+        "data": {
+          "key": "Installation key"
+        }
       }
     },
     "error": {
@@ -41,17 +43,31 @@
         "data": {
           "remote_actions": "Allow remote actions",
           "sensitive_actions": "Allow sensitive actions (restarts, updates, stopping add-ons)",
-          "watched_entities": "Entities to follow on the platform"
+          "watched_entities": "Entities to follow on the platform",
+          "backup_agent": "Offer the \"NAS ICM\" backup location",
+          "backup_auto_config": "Automatically send backups to the NAS ICM",
+          "send_backup_key": "Send the backup encryption key to the platform vault"
         },
         "data_description": {
           "remote_actions": "Backup now, configuration check, reloading integrations, starting add-ons.",
-          "watched_entities": "Their state is shown on the site page (alarm, freezer temperature, UPS…)."
+          "watched_entities": "Their state is shown on the site page (alarm, freezer temperature, UPS…).",
+          "backup_agent": "Backups are sent to the ICM platform, which stores them on the NAS. They can be restored from Home Assistant.",
+          "backup_auto_config": "Once: adds NAS ICM to automatic backups, removes Synology DSM, and enables daily encrypted backups if they were not set up.",
+          "send_backup_key": "Stored encrypted in the site vault: the platform proves every backup decrypts, and the key is never lost."
         }
       }
     }
   },
   "entity": {
-    "binary_sensor": {"connected": {"name": "Platform connection"}},
-    "sensor": {"last_contact": {"name": "Last contact"}}
+    "binary_sensor": {
+      "connected": {
+        "name": "Platform connection"
+      }
+    },
+    "sensor": {
+      "last_contact": {
+        "name": "Last contact"
+      }
+    }
   }
 }

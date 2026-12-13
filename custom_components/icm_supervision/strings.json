@@ -17,12 +17,14 @@
       },
       "finish": {
         "title": "Site inscrit",
-        "description": "**{site}** est inscrit et supervisé.\n\nDernière étape, si ce n'est pas déjà fait : dans Paramètres → Système → Sauvegardes, envoyez les sauvegardes automatiques vers le NAS (intégration Synology DSM), dossier **{folder}**."
+        "description": "**{site}** est inscrit et supervisé.\n\nLes sauvegardes automatiques partent désormais vers l'emplacement **NAS ICM** (dossier **{folder}** du NAS) : réglage fait automatiquement, ancien envoi par Synology DSM retiré. Vous pouvez le vérifier dans Paramètres → Système → Sauvegardes."
       },
       "reauth_confirm": {
         "title": "Réinscrire ce Home Assistant",
         "description": "La plateforme ne reconnaît plus ce Home Assistant (jeton révoqué ou nouvelle installation). Saisissez la clé d'installation actuelle.\n\n{error}",
-        "data": {"key": "Clé d'installation"}
+        "data": {
+          "key": "Clé d'installation"
+        }
       }
     },
     "error": {
@@ -41,17 +43,31 @@
         "data": {
           "remote_actions": "Autoriser les actions à distance",
           "sensitive_actions": "Autoriser les actions sensibles (redémarrages, mises à jour, arrêt de modules)",
-          "watched_entities": "Entités à suivre sur la plateforme"
+          "watched_entities": "Entités à suivre sur la plateforme",
+          "backup_agent": "Proposer l'emplacement de sauvegarde « NAS ICM »",
+          "backup_auto_config": "Envoyer automatiquement les sauvegardes au NAS ICM",
+          "send_backup_key": "Transmettre la clé de chiffrement des sauvegardes au coffre de la plateforme"
         },
         "data_description": {
           "remote_actions": "Sauvegarde immédiate, vérification de la configuration, rechargement d'intégrations, démarrage de modules.",
-          "watched_entities": "Leur état s'affiche sur la page du site (alarme, température d'un congélateur, onduleur…)."
+          "watched_entities": "Leur état s'affiche sur la page du site (alarme, température d'un congélateur, onduleur…).",
+          "backup_agent": "Les sauvegardes sont envoyées à la plateforme ICM, qui les range sur le NAS. Restauration possible depuis Home Assistant.",
+          "backup_auto_config": "Une seule fois : ajoute NAS ICM aux sauvegardes automatiques, retire Synology DSM, et active des sauvegardes quotidiennes chiffrées si elles n'étaient pas réglées.",
+          "send_backup_key": "Rangée chiffrée dans le coffre du site : la plateforme prouve que chaque sauvegarde se déchiffre, et la clé n'est jamais perdue."
         }
       }
     }
   },
   "entity": {
-    "binary_sensor": {"connected": {"name": "Connexion à la plateforme"}},
-    "sensor": {"last_contact": {"name": "Dernier contact"}}
+    "binary_sensor": {
+      "connected": {
+        "name": "Connexion à la plateforme"
+      }
+    },
+    "sensor": {
+      "last_contact": {
+        "name": "Dernier contact"
+      }
+    }
   }
 }

@@ -14,6 +14,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .agent import Agent
+from .backup import async_notify_backup_listeners
 from .const import DOMAIN
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
@@ -31,14 +32,24 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: IcmConfigEntry) -> bool:
     agent = Agent(hass, entry)
     entry.runtime_data = agent
+    agent.options_at_start = dict(entry.options)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await agent.async_start()
     entry.async_on_unload(entry.add_update_listener(_options_updated))
+    # Emplacement de sauvegarde « NAS ICM » : Home Assistant relit la liste des emplacements quand
+    # l'intégration est chargée ou déchargée (l'emplacement n'existe que si elle est chargée).
+    if hasattr(entry, "async_on_state_change"):
+        entry.async_on_unload(entry.async_on_state_change(lambda: async_notify_backup_listeners(hass)))
+    else:  # pragma: no cover - anciennes versions
+        hass.loop.call_soon(async_notify_backup_listeners, hass)
+        entry.async_on_unload(lambda: async_notify_backup_listeners(hass))
     return True
 
 
 async def _options_updated(hass: HomeAssistant, entry: IcmConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
+    # Rechargement seulement si les options ont changé (pas pour l'indicateur « sauvegardes réglées »).
+    if dict(entry.options) != entry.runtime_data.options_at_start:
+        await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: IcmConfigEntry) -> bool:

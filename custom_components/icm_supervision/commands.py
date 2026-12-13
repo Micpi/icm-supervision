@@ -11,6 +11,8 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import OPT_REMOTE, OPT_SENSITIVE, RESTARTING_UPDATES, SENSITIVE_ACTIONS
 
+UPDATE_FEATURE_BACKUP = 8  # UpdateEntityFeature.BACKUP
+
 _LOGGER = logging.getLogger(__name__)
 
 # (ok, message) ; « ack » envoie le résultat avant une action qui coupe Home Assistant.
@@ -86,7 +88,13 @@ async def execute(hass: HomeAssistant, options: dict, action: str, params: dict[
                 return False, "Mise à jour introuvable"
             data = {"entity_id": entity_id}
             if params.get("backup"):
-                data["backup"] = True
+                state = hass.states.get(entity_id)
+                features = int(state.attributes.get("supported_features") or 0) if state else 0
+                if features & UPDATE_FEATURE_BACKUP:
+                    data["backup"] = True  # sauvegarde intégrée à la mise à jour
+                else:
+                    # Mise à jour sans sauvegarde intégrée (HACS, intégrations…) : sauvegarde complète avant.
+                    await _backup(hass)
             if entity_id in RESTARTING_UPDATES:
                 await ack(True, "Installation lancée ; Home Assistant va redémarrer")
                 await hass.services.async_call("update", "install", data, blocking=False)
