@@ -74,8 +74,11 @@ class PlatformClient:
     async def report(self, payload: dict[str, Any]) -> dict[str, Any]:
         return await self._post("/api/agent/report", payload)
 
-    async def command_result(self, command_id: int, ok: bool, message: str) -> None:
-        await self._post(f"/api/agent/commands/{int(command_id)}", {"ok": ok, "message": message[:1900]})
+    async def command_result(self, command_id: int, ok: bool, message: str, data: Any = None) -> None:
+        body: dict[str, Any] = {"ok": ok, "message": message[:1900]}
+        if data is not None:
+            body["data"] = data  # maintenance par IA : journaux, contenu de fichier, états…
+        await self._post(f"/api/agent/commands/{int(command_id)}", body)
 
     async def send_backup_key(self, key: str) -> dict[str, Any]:
         return await self._post("/api/agent/backup-key", {"key": key})

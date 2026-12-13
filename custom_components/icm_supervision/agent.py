@@ -199,8 +199,8 @@ class Agent:
         if result is not None and not acked:
             await self._result(command_id, *result)
 
-    async def _result(self, command_id: int, ok: bool, message: str) -> None:
+    async def _result(self, command_id: int, ok: bool, message: str, data: Any = None) -> None:
         try:
-            await self.client.command_result(command_id, ok, message)
+            await self.client.command_result(command_id, ok, message, data)
         except PlatformError as exc:
             _LOGGER.warning("Résultat de l'action %s non transmis : %s", command_id, exc)

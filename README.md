@@ -67,6 +67,29 @@ d'une intégration, démarrage d'un module ; et, si les **actions sensibles** so
 ou arrêt d'un module, installation d'une mise à jour, redémarrage de Home Assistant (après vérification de
 la configuration) ou de la machine. Chaque action est tracée sur la plateforme (qui, quand, résultat).
 
+## Maintenance par IA
+
+**Désactivée par défaut** (depuis la version 1.4.0) : cochez « Autoriser la maintenance par IA » dans
+**Options**, en plus des actions à distance. Une IA connectée à la plateforme peut alors, pour ce site :
+
+- lire les journaux de Home Assistant, du Superviseur, de la machine et des modules ;
+- lire l'état et les attributs des entités ;
+- lister et lire les fichiers du dossier de configuration ;
+- après votre accord sur la plateforme : modifier un fichier de configuration, revenir à une version
+  précédente, appeler un service.
+
+Garde-fous appliqués par l'intégration elle-même :
+
+- `secrets.yaml`, `.storage`, `.cloud`, les clés, certificats et bases de données ne sont jamais lus ni
+  listés ; les mots de passe et jetons sont masqués dans les journaux, les fichiers, les états et les
+  réponses des services ;
+- un fichier qui contient un secret en clair n'est pas modifiable : déplacez d'abord le secret dans
+  `secrets.yaml` (`!secret`) ;
+- avant chaque modification, une copie de l'ancienne version est gardée dans `.icm_backups/` (20 au plus
+  par fichier) ; un fichier modifié depuis sa lecture n'est pas écrasé ;
+- après la modification d'un fichier YAML, la configuration est vérifiée ; si elle n'est plus valide, le
+  fichier est remis comme avant. La modification s'applique au rechargement ou au redémarrage suivant.
+
 ## Accès distant et certificat
 
 L'intégration lit toutes les 6 heures la date d'expiration du certificat de l'adresse externe

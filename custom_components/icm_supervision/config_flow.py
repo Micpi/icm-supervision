@@ -18,10 +18,10 @@ from homeassistant.helpers.selector import (
 from .api import AuthError, PlatformClient, PlatformError
 from .const import (
     CONF_CF_ID, CONF_CF_SECRET, CONF_KEY, CONF_NAME, CONF_SITE, CONF_TOKEN, CONF_URL, DEFAULT_URL, DOMAIN,
-    OPT_AUTO_CONFIG, OPT_BACKUP_AGENT, OPT_REMOTE, OPT_SEND_KEY, OPT_SENSITIVE, OPT_WATCHED, VERSION,
+    OPT_AI, OPT_AUTO_CONFIG, OPT_BACKUP_AGENT, OPT_REMOTE, OPT_SEND_KEY, OPT_SENSITIVE, OPT_WATCHED, VERSION,
 )
 
-DEFAULT_OPTIONS = {OPT_REMOTE: False, OPT_SENSITIVE: True, OPT_WATCHED: [], OPT_BACKUP_AGENT: True,
+DEFAULT_OPTIONS = {OPT_REMOTE: False, OPT_SENSITIVE: True, OPT_AI: False, OPT_WATCHED: [], OPT_BACKUP_AGENT: True,
                    OPT_AUTO_CONFIG: True, OPT_SEND_KEY: True}
 
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -127,6 +127,7 @@ class IcmSupervisionOptions(OptionsFlow):
         schema = vol.Schema({
             vol.Required(OPT_REMOTE, default=opts.get(OPT_REMOTE, False)): BooleanSelector(),
             vol.Required(OPT_SENSITIVE, default=opts.get(OPT_SENSITIVE, True)): BooleanSelector(),
+            vol.Required(OPT_AI, default=opts.get(OPT_AI, False)): BooleanSelector(),
             vol.Optional(OPT_WATCHED, default=opts.get(OPT_WATCHED, [])): EntitySelector(
                 EntitySelectorConfig(multiple=True)),
             vol.Required(OPT_BACKUP_AGENT, default=opts.get(OPT_BACKUP_AGENT, True)): BooleanSelector(),

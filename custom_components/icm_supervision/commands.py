@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import OPT_REMOTE, OPT_SENSITIVE, RESTARTING_UPDATES, SENSITIVE_ACTIONS
+from . import maintenance
+from .const import AI_ACTIONS, OPT_AI, OPT_REMOTE, OPT_SENSITIVE, RESTARTING_UPDATES, SENSITIVE_ACTIONS
 
 UPDATE_FEATURE_BACKUP = 8  # UpdateEntityFeature.BACKUP
 
@@ -46,13 +48,78 @@ async def _backup(hass: HomeAssistant) -> str:
     raise Refused("Aucun service de sauvegarde disponible sur ce Home Assistant")
 
 
+def _int(params: dict, key: str, default: int) -> int:
+    try:
+        return int(params.get(key, default))
+    except (TypeError, ValueError):
+        return default
+
+
+async def _ai(hass: HomeAssistant, action: str, params: dict[str, Any]) -> tuple[bool, str, Any]:
+    """Maintenance par IA : (ok, message, données)."""
+    root = Path(hass.config.config_dir)
+    if action == "logs.read":
+        source = str(params.get("source") or "core")
+        boot = params.get("boot")
+        lines = await maintenance.read_logs(hass, source, _int(params, "lines", 200), str(params.get("slug") or ""),
+                                            int(boot) if boot not in (None, "") else None)
+        lines = maintenance.filter_logs(lines, str(params.get("contains") or ""))
+        return True, f"{len(lines)} ligne(s) du journal {source}", {"source": source, "lignes": lines}
+    if action == "states.read":
+        data = maintenance.states(hass, str(params.get("filter") or "*"),
+                                  max(1, min(maintenance.MAX_STATES, _int(params, "limit", 200))))
+        return True, f"{data['total']} entité(s)", data
+    if action == "files.list":
+        data = await hass.async_add_executor_job(maintenance.list_dir, root, str(params.get("path") or ""))
+        return True, f"{len(data['elements'])} élément(s)", data
+    if action == "files.read":
+        data = await hass.async_add_executor_job(maintenance.read_file, root, str(params.get("path") or ""))
+        return True, f"{data['taille']} octets" + (" (secrets masqués)" if data["masque"] else ""), data
+    if action in ("files.write", "files.restore"):
+        rel = str(params.get("path") or "")
+        if action == "files.write":
+            path, old, copy = await hass.async_add_executor_job(
+                maintenance.write_file, root, rel, str(params.get("content") or ""), str(params.get("sha256") or ""))
+        else:
+            path, old, copy = await hass.async_add_executor_job(
+                maintenance.restore_file, root, rel, str(params.get("backup") or ""))
+        if path.suffix.lower() in (".yaml", ".yml"):
+            errors = await _check_config(hass)
+            if errors:
+                await hass.async_add_executor_job(maintenance.undo, root, path, old, copy)
+                return False, f"Configuration invalide, fichier remis comme avant : {errors}", {"erreurs": errors}
+        done = "Fichier restauré" if action == "files.restore" else ("Fichier modifié" if old is not None else "Fichier créé")
+        note = " ; configuration valide" if path.suffix.lower() in (".yaml", ".yml") else ""
+        return True, f"{done}{note}. Rechargez ou redémarrez pour l'appliquer.", {"copie": copy}
+    if action == "service.call":
+        data = params.get("data") if isinstance(params.get("data"), dict) else {}
+        target = params.get("target") if isinstance(params.get("target"), dict) else {}
+        out = await maintenance.call_service(hass, str(params.get("domain") or ""), str(params.get("service") or ""),
+                                             data, target)
+        return True, f"Service {out['service']} appelé", out
+    return False, "Action inconnue", None
+
+
 async def execute(hass: HomeAssistant, options: dict, action: str, params: dict[str, Any],
-                  ack: Ack, refresh: Callable[[], Awaitable[None]]) -> tuple[bool, str] | None:
-    """Exécute une action. Renvoie (ok, message), ou None si le résultat a déjà été envoyé."""
+                  ack: Ack, refresh: Callable[[], Awaitable[None]]) -> tuple | None:
+    """Exécute une action. Renvoie (ok, message) ou (ok, message, données), ou None si le
+    résultat a déjà été envoyé."""
     if not options.get(OPT_REMOTE, False):
         return False, "Actions à distance désactivées dans ce Home Assistant"
     if action in SENSITIVE_ACTIONS and not options.get(OPT_SENSITIVE, True):
         return False, "Actions sensibles désactivées dans ce Home Assistant"
+    if action in AI_ACTIONS:
+        if not options.get(OPT_AI, False):
+            return False, "Maintenance par IA désactivée dans ce Home Assistant (options de l'intégration)"
+        try:
+            return await _ai(hass, action, params)
+        except maintenance.MaintenanceError as exc:
+            return False, str(exc)
+        except HomeAssistantError as exc:
+            return False, str(exc) or exc.__class__.__name__
+        except Exception as exc:  # noqa: BLE001 - le résultat doit toujours remonter
+            _LOGGER.exception("Échec de l'action %s", action)
+            return False, f"Erreur : {exc}"
 
     try:
         if action == "agent.refresh":

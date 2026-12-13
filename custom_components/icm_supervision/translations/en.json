@@ -43,6 +43,7 @@
         "data": {
           "remote_actions": "Allow remote actions",
           "sensitive_actions": "Allow sensitive actions (restarts, updates, stopping add-ons)",
+          "ai_maintenance": "Allow AI maintenance (logs, configuration files, services)",
           "watched_entities": "Entities to follow on the platform",
           "backup_agent": "Offer the \"NAS ICM\" backup location",
           "backup_auto_config": "Automatically send backups to the NAS ICM",
@@ -53,7 +54,8 @@
           "watched_entities": "Their state is shown on the site page (alarm, freezer temperature, UPS…).",
           "backup_agent": "Backups are sent to the ICM platform, which stores them on the NAS. They can be restored from Home Assistant.",
           "backup_auto_config": "Once: adds NAS ICM to automatic backups, removes Synology DSM, and enables daily encrypted backups if they were not set up.",
-          "send_backup_key": "Stored encrypted in the site vault: the platform proves every backup decrypts, and the key is never lost."
+          "send_backup_key": "Stored encrypted in the site vault: the platform proves every backup decrypts, and the key is never lost.",
+          "ai_maintenance": "Off by default. Also requires remote actions. An AI connected to the platform can read logs, entity states and configuration files, call services and edit files. Each change is approved on the platform, logged, and preceded by a copy of the file; an invalid configuration is rolled back. secrets.yaml, .storage and keys are never sent; passwords are masked."
         }
       }
     }

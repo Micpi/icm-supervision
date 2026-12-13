@@ -329,7 +329,7 @@ async def collect_full(hass, options: dict, started_at: str | None) -> dict[str,
     from homeassistant.helpers import entity_registry as er
     from homeassistant.helpers import instance_id
 
-    from .const import OPT_REMOTE, OPT_SENSITIVE, OPT_WATCHED
+    from .const import OPT_AI, OPT_REMOTE, OPT_SENSITIVE, OPT_WATCHED
 
     ent_reg = er.async_get(hass)
 
@@ -340,7 +340,8 @@ async def collect_full(hass, options: dict, started_at: str | None) -> dict[str,
     payload: dict[str, Any] = {
         "kind": "full",
         "agent": {"version": VERSION, "remote_actions": options.get(OPT_REMOTE, False),
-                  "sensitive_actions": options.get(OPT_SENSITIVE, True)},
+                  "sensitive_actions": options.get(OPT_SENSITIVE, True),
+                  "ai_maintenance": bool(options.get(OPT_REMOTE, False) and options.get(OPT_AI, False))},
     }
 
     installation_type = None

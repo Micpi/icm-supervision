@@ -43,6 +43,7 @@
         "data": {
           "remote_actions": "Autoriser les actions à distance",
           "sensitive_actions": "Autoriser les actions sensibles (redémarrages, mises à jour, arrêt de modules)",
+          "ai_maintenance": "Autoriser la maintenance par IA (journaux, fichiers de configuration, services)",
           "watched_entities": "Entités à suivre sur la plateforme",
           "backup_agent": "Proposer l'emplacement de sauvegarde « NAS ICM »",
           "backup_auto_config": "Envoyer automatiquement les sauvegardes au NAS ICM",
@@ -53,7 +54,8 @@
           "watched_entities": "Leur état s'affiche sur la page du site (alarme, température d'un congélateur, onduleur…).",
           "backup_agent": "Les sauvegardes sont envoyées à la plateforme ICM, qui les range sur le NAS. Restauration possible depuis Home Assistant.",
           "backup_auto_config": "Une seule fois : ajoute NAS ICM aux sauvegardes automatiques, retire Synology DSM, et active des sauvegardes quotidiennes chiffrées si elles n'étaient pas réglées.",
-          "send_backup_key": "Rangée chiffrée dans le coffre du site : la plateforme prouve que chaque sauvegarde se déchiffre, et la clé n'est jamais perdue."
+          "send_backup_key": "Rangée chiffrée dans le coffre du site : la plateforme prouve que chaque sauvegarde se déchiffre, et la clé n'est jamais perdue.",
+          "ai_maintenance": "Désactivé par défaut. Demande aussi les actions à distance. Une IA connectée à la plateforme peut lire les journaux, l'état des entités et les fichiers de configuration, appeler des services et modifier des fichiers. Chaque modification est approuvée sur la plateforme, tracée, et précédée d'une copie du fichier ; une configuration devenue invalide est remise comme avant. secrets.yaml, .storage et les clés ne sont jamais transmis ; les mots de passe sont masqués."
         }
       }
     }
